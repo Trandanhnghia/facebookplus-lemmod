@@ -1,0 +1,52 @@
+name: Extract Zip to Root
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Unpack Facebook-Plus-1.1.5-LEM.zip
+        run: |
+          set -e
+          rm -rf /tmp/fbp_unpack
+          mkdir -p /tmp/fbp_unpack
+          unzip -q -o Facebook-Plus-1.1.5-LEM.zip -d /tmp/fbp_unpack
+
+          SRC_DIR="/tmp/fbp_unpack"
+          if [ ! -f "$SRC_DIR/Makefile" ]; then
+            FOUND=$(find /tmp/fbp_unpack -maxdepth 3 -name "Makefile" -type f | head -n 1)
+            test -n "$FOUND"
+            SRC_DIR=$(dirname "$FOUND")
+          fi
+
+          # Xóa file/thư mục cũ ở root (giữ lại .git và workflow hiện tại tạm thời)
+          find . -maxdepth 1 ! -name '.' ! -name '..' ! -name '.git' ! -name '.github' -exec rm -rf {} +
+          rm -rf .github/.github
+
+          # Copy toàn bộ mã nguồn ra root
+          cp -R "$SRC_DIR"/. .
+
+          # Xóa file zip gốc để tránh phình repo
+          rm -f Facebook-Plus-1.1.5-LEM.zip
+
+      - name: Commit and push unpacked files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "Không có thay đổi để commit."
+          else
+            git commit -m "Unpack Facebook-Plus-1.1.5-LEM.zip to repo root"
+            git push origin HEAD:main
+          fi
