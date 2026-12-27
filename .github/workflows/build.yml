@@ -23,16 +23,29 @@ jobs:
         run: |
           set -e
           sudo apt-get update
-          sudo apt-get install -y clang lld make perl python3 rsync zip git curl xz-utils
+          sudo apt-get install -y clang lld make perl python3 rsync zip git curl xz-utils tar
           sudo mkdir -p /opt/theos
           sudo chown -R "$USER":"$USER" /opt/theos
           git clone --recursive https://github.com/theos/theos.git /opt/theos
           sudo ln -sfn /opt/theos /theos
 
-      - name: Check SDK in repo/theos
+      - name: Setup iOS SDK
+        env:
+          SDK_URL: ${{ secrets.IOS_SDK_URL }}
         run: |
-          ls -la /opt/theos/sdks || true
-          python3 scripts/doctor.py || true
+          set -e
+          mkdir -p /opt/theos/sdks
+          if [ -n "$SDK_URL" ]; then
+            curl -fL "$SDK_URL" -o /tmp/sdk.tar.xz
+            tar -xf /tmp/sdk.tar.xz -C /opt/theos/sdks
+          else
+            git clone --depth=1 https://github.com/theos/sdks.git /tmp/theos-sdks
+            find /tmp/theos-sdks -maxdepth 2 -name "*.sdk" -exec cp -R {} /opt/theos/sdks/ \;
+          fi
+          ls -la /opt/theos/sdks
+
+      - name: Check project doctor
+        run: python3 scripts/doctor.py || true
 
       - name: Build tweak (dylib)
         env:
