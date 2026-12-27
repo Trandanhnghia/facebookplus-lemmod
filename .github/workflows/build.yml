@@ -1,0 +1,45 @@
+name: Build Facebook-Plus
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_arch:
+        description: "Kiến trúc build (arm64 hoặc arm64e)"
+        required: false
+        default: "arm64e"
+
+jobs:
+  build-tweak:
+    runs-on: macos-14
+    steps:
+      - name: Checkout code & submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Setup Theos
+        uses: ./.github/actions/setup-theos
+
+      - name: Check project doctor
+        run: python3 scripts/doctor.py || true
+
+      - name: Build dylib & deb
+        env:
+          ARCHS: ${{ github.event.inputs.target_arch || 'arm64e' }}
+          THEOS_DEVICE_IP: ""
+        run: |
+          make clean
+          make package FINALPACKAGE=1
+
+      - name: Collect outputs
+        run: |
+          mkdir -p dist
+          find .theos/obj -name "*.dylib" -exec cp {} dist/ \; 2>/dev/null || true
+          find packages -name "*.deb" -exec cp {} dist/ \; 2>/dev/null || true
+          ls -la dist
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: facebookplus-build
+          path: dist/*
