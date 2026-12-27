@@ -1,45 +1,52 @@
-name: Build Facebook-Plus
+name: Build Facebook-Plus (dylib)
 
 on:
   workflow_dispatch:
     inputs:
       target_arch:
-        description: "Kiến trúc build (arm64 hoặc arm64e)"
+        description: "Kiến trúc (arm64 hoặc arm64e)"
         required: false
         default: "arm64e"
 
 jobs:
-  build-tweak:
-    runs-on: macos-latest
+  build-dylib:
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout code & submodules
+      - name: Checkout code
         uses: actions/checkout@v5
         with:
           submodules: recursive
 
-      - name: Setup Theos
-        uses: ./.github/actions/setup-theos
+      - name: Install Theos & deps
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y clang lld make perl python3 rsync zip git curl
+          export THEOS=$HOME/theos
+          git clone --recursive https://github.com/theos/theos.git "$THEOS"
 
-      - name: Check project doctor
-        run: python3 scripts/doctor.py || true
+      - name: Check SDK in repo/theos
+        run: |
+          ls -la "$HOME/theos/sdks" || true
+          python3 scripts/doctor.py || true
 
-      - name: Build dylib & deb
+      - name: Build tweak (dylib)
         env:
+          THEOS: ${{ env.HOME }}/theos
           ARCHS: ${{ github.event.inputs.target_arch || 'arm64e' }}
-          THEOS_DEVICE_IP: ""
         run: |
           make clean
-          make package FINALPACKAGE=1
+          make FINALPACKAGE=1
 
-      - name: Collect outputs
+      - name: Collect dylib & bundle
         run: |
           mkdir -p dist
           find .theos/obj -name "*.dylib" -exec cp {} dist/ \; 2>/dev/null || true
-          find packages -name "*.deb" -exec cp {} dist/ \; 2>/dev/null || true
+          find . -maxdepth 3 -name "*.bundle" -exec cp -R {} dist/ \; 2>/dev/null || true
           ls -la dist
 
-      - name: Upload build artifacts
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: facebookplus-build
+          name: facebookplus-dylib
           path: dist/*
