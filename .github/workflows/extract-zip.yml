@@ -34,6 +34,7 @@ jobs:
           rm -rf .github/.github
 
           # Copy toàn bộ mã nguồn ra root
+          rm -rf "$SRC_DIR/.github/workflows"
           cp -R "$SRC_DIR"/. .
 
           # Xóa file zip gốc để tránh phình repo
